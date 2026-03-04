@@ -1,0 +1,123 @@
+1.Query to find procedures in which certain tables are used:
+	SELECT
+	sm.definition,
+	o.name
+	FROM
+	sys.sql_modules sm
+	INNER JOIN sys.objects o ON
+	o.object_id = sm.object_id
+	WHERE
+	sm.definition LIKE '%productTree%'
+
+
+Syntax To Rename Column Name in a Table:
+EXEC sp_rename 'SCHEMANAME.TABLENAME.OLD_COLUMNNAME', 'NEW_COLUMNAME', 'COLUMN'
+ 
+Ex: EXEC sp_rename 'hpr.ItemData.ProductNetLength_Header', 'ProductNetDepth_Header', 'COLUMN'
+ 
+Syntax To Rename Table Name:
+RENAME OBJECT SCHEMANAME.OLDTABLENAME TO NEWTABLENAME
+ 
+Ex: RENAME OBJECT hpr.ItemData TO ItemData1
+ 
+
+
+2.Rename Table Name :
+
+3.Rename Column Name :
+
+4.Rename Schema Name :
+
+5.Query to find statistics:
+	SELECT s.name AS statistics_name
+	      ,c.name AS column_name
+	      ,sc.stats_column_id
+	FROM sys.stats AS s
+	INNER JOIN sys.stats_columns AS sc
+	    ON s.object_id = sc.object_id AND s.stats_id = sc.stats_id
+	INNER JOIN sys.columns AS c
+	    ON sc.object_id = c.object_id AND c.column_id = sc.column_id
+	WHERE s.object_id = OBJECT_ID('SALES.BOL_F_INQUIRIES_PG');
+	
+	Missing columns additional columns, table and indexing
+	
+	
+	Select 'SELECT ' + STRING_AGG(cast('MAX(LEN([' + COLUMN_NAME + '])) as [' +  COLUMN_NAME + ']' as nvarchar(max)),',') 
+	WITHIN GROUP(order by ORDINAL_POSITION) + ' FROM [' + TABLE_SCHEMA + '].[' + TABLE_NAME + ']' 
+	from information_schema.columns 
+	where TABLE_SCHEMA = 'temp' AND TABLE_NAME = 'Apttus_Config2__LineItem__c_test1' AND DATA_TYPE = 'NVARCHAR'
+	Group by TABLE_SCHEMA,TABLE_NAME
+	
+	Rebuild
+	
+	Select
+	   s.name as TABLE_SCHEMA,
+		t.name as TABLE_NAME,
+		tp.distribution_policy_desc as distribution_policy_desc,
+		case
+			When i.[type_desc] = 'CLUSTERED COLUMNSTORE' Then 'CLUSTERED COLUMNSTORE INDEX'
+			When i.[type_desc] = 'CLUSTERED' Then 'CLUSTERED INDEX'
+			Else i.[type_desc]
+		END COLLATE SQL_Latin1_General_CP1_CI_AS as type_desc,
+		'CREATE TABLE [' + s.name + '].[' + t.name + '_new]
+	WITH   
+	 ( 
+	   DISTRIBUTION = ROUND_ROBIN,
+		HEAP
+	 )
+	AS SELECT * FROM [' + s.name + '].[' + t.name + '];' as New_Table ,
+		'RENAME OBJECT [' + s.name + '].[' + t.name + '] To [' + t.name + '_old];' as RenameToOldTable,
+		'RENAME OBJECT [' + s.name + '].[' + t.name + '_new] To [' + t.name + '];' as RenameToOriginalTable,
+		'DROP TABLE [' + s.name + '].[' + t.name + '_old];' as DropOldTable
+	from sys.tables t
+	Left JOIN sys.schemas s on s.schema_id = t.schema_id
+	Left JOIN sys.indexes i ON  t.object_id = i.object_id
+	Left JOIN sys.pdw_table_distribution_properties tp ON t.object_id = tp.object_id
+	where s.[name] in
+	('md')
+	and i.[type_desc] <> 'HEAP'
+	order by 1
+	
+	Insert Queries:
+	--insert into Table1 (column1,Column2) 
+	   select Column1, column2 from table2 where id = 'a3QbH00000130qvUAA'
+	
+      coulmn Max length:
+	Select 'SELECT ' + STRING_AGG(cast('MAX(LEN([' + COLUMN_NAME + '])) as [' +  COLUMN_NAME + ']' as nvarchar(max)),',') 
+	WITHIN GROUP(order by ORDINAL_POSITION) + ' FROM [' + TABLE_SCHEMA + '].[' + TABLE_NAME + ']' 
+	from information_schema.columns 
+	where TABLE_SCHEMA = 'temp' AND TABLE_NAME = 'Apttus_Config2__LineItem__c_test' AND DATA_TYPE = 'decimal'
+	Group by TABLE_SCHEMA,TABLE_NAME
+	
+	
+Update valid from and to date in history table 
+
+
+
+
+--rename object wrkday.Employee_hist to Employee_hist_02052025_cp1
+
+--rename object wrkday.Employee_hist_02052025_cp to Employee_hist
+
+WITH CTE AS 
+(SELECT LDAP_ID as ID, 
+COUNT(LDAP_ID) AS [ID COUNT], 
+min(Validfrom) AS [Validfrom(Min)], 
+max(Validfrom) AS [Validfrom(Max)]
+from [wrkday].[Employee_hist_02052025_cp]
+GROUP BY isDeleted, LDAP_ID,validto HAVING isDeleted = 1 and COUNT(LDAP_ID) > 1
+AND validto = '9999-01-01 00:00:00.000'
+ )
+ SELECT * FROM cte where ID = '71049011'
+
+ select validfrom as frm, validto as too, isdeleted ,* from [wrkday].[Employee_hist_02052025_cp]
+ where ldap_id = '71049011' order by 1 desc
+
+update [wrkday].[Employee_hist_02052025_CP] SET ValidTo = t1.[Validfrom(Max)]
+from [wrkday].[Employee_hist_02052025_CP] as hist
+inner join cte as t1
+on hist.LDAP_ID = t1.ID 
+where hist.Validfrom = t1.[Validfrom(Min)]
+
+	
+	
